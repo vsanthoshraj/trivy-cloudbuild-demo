@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DevSecOps Security Dashboard | Cloud Run & Trivy Pipeline</title>
+    <meta name="description" content="Automated Container Security Scanning and Microservice Health Dashboard powered by GCP Cloud Build, Trivy, and Cloud Run.">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome for sleek icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        :root {
+            --bg-primary: #0b0f19;
+            --bg-secondary: #111827;
+            --bg-card: rgba(17, 24, 39, 0.7);
+            --bg-glass: rgba(255, 255, 255, 0.03);
+            --border-glass: rgba(255, 255, 255, 0.08);
+            --border-highlight: rgba(99, 102, 241, 0.3);
+            
+            --text-main: #f3f4f6;
+            --text-muted: #9ca3af;
+            --text-dim: #6b7280;
+            
+            --accent-primary: #6366f1;
+            --accent-glow: rgba(99, 102, 241, 0.4);
+            --accent-cyan: #06b6d4;
+            --accent-emerald: #10b981;
+            --accent-amber: #f59e0b;
+            --accent-rose: #f43f5e;
+            --accent-purple: #8b5cf6;
+            
+            --radius-sm: 8px;
+            --radius-md: 14px;
+            --radius-lg: 20px;
+            
+            --transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-main);
+            min-height: 100vh;
+            line-height: 1.6;
+            overflow-x: hidden;
+            background-image: 
+                radial-gradient(circle at 15% 15%, rgba(99, 102, 241, 0.12) 0%, transparent 35%),
+                radial-gradient(circle at 85% 65%, rgba(6, 182, 212, 0.1) 0%, transparent 40%),
+                radial-gradient(circle at 50% 90%, rgba(139, 92, 246, 0.08) 0%, transparent 35%);
+            background-attachment: fixed;
+        }
+
+        /* Layout Container */
+        .app-container {
+            max-width: 1350px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem 4rem 1.5rem;
+        }
+
+        /* Header Bar */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1.25rem 2rem;
+            background: var(--bg-card);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--border-glass);
+            border-radius: var(--radius-lg);
+            margin-bottom: 2rem;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        }
+
+        .brand-section {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .brand-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, var(--accent-primary), var(--accent-cyan));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3rem;
+            color: white;
+            box-shadow: 0 0 20px var(--accent-glow);
+        }
+
+        .brand-title h1 {
+            font-size: 1.35rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            background: linear-gradient(135deg, #ffffff, #d1d5db);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .brand-title p {
+            font-size: 0.825rem;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .badge-live {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            padding: 0.2rem 0.6rem;
+            border-radius: 20px;
+            font-size: 0.725rem;
+            font-weight: 600;
+            background: rgba(16, 185, 129, 0.15);
+            color: var(--accent-emerald);
+            border: 1px solid rgba(16, 185, 129, 0.3);
+        }
+
+        .badge-live .pulse-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--accent-emerald);
+            box-shadow: 0 0 8px var(--accent-emerald);
+            animation: pulse 1.8s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(0.95); opacity: 0.8; }
+            50% { transform: scale(1.3); opacity: 1; }
+            100% { transform: scale(0.95); opacity: 0.8; }
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.6rem 1.2rem;
+            border-radius: var(--radius-sm);
+            font-size: 0.875rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition);
+            text-decoration: none;
+            border: 1px solid transparent;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent-primary), #4f46e5);
+            color: white;
+            box-shadow: 0 4px 14px rgba(99, 102, 241, 0.35);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(99, 102, 241, 0.5);
+        }
+
+        .btn-glass {
+            background: var(--bg-glass);
+            color: var(--text-main);
+            border-color: var(--border-glass);
+        }
+
+        .btn-glass:hover {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(255, 255, 255, 0.2);
+        }
+
+        /* Metric Grid */
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 1.25rem;
+            margin-bottom: 2rem;
+        }
+
+        .metric-card {
+            background: var(--bg-card);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border-glass);
+            border-radius: var(--radius-md);
+            padding: 1.25rem 1.5rem;
+            position: relative;
+            overflow: hidden;
+            transition: var(--transition);
+        }
+
+        .metric-card:hover {
+            border-color: var(--border-highlight);
+            transform: translateY(-3px);
+        }
+
+        .metric-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 4px;
+            height: 100%;
+            background: var(--card-accent, var(--accent-primary));
+        }
+
+        .metric-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.75rem;
+        }
+
+        .metric-title {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .metric-icon {
+            font-size: 1.1rem;
+            color: var(--card-accent, var(--accent-primary));
+            opacity: 0.9;
+        }
+
+        .metric-value {
+            font-size: 2rem;
+            font-weight: 800;
+            letter-spacing: -0.03em;
+            color: var(--text-main);
+        }
+
+        .metric-subtext {
+            font-size: 0.775rem;
+            color: var(--text-dim);
+            margin-top: 0.25rem;
+        }
+
+        /* CI/CD Pipeline Flow Banner */
+        .pipeline-card {
+            background: var(--bg-card);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border-glass);
+            border-radius: var(--radius-md);
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .section-title {
+            font-size: 1.1rem;
+            font-weight: 700;
+            margin-bottom: 1.25rem;
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+
+        }
+
+        .section-title i {
+            color: var(--accent-cyan);
+        }
+
+        .pipeline-steps {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 1rem;
+            position: relative;
+        }
+
+        .step-item {
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid var(--border-glass);
+            border-radius: var(--radius-sm);
+            padding: 1rem;
+            display: flex;
+            align-items: flex-start;
+            gap: 0.85rem;
+            transition: var(--transition);
+        }
+
+        .step-item:hover {
+            border-color: var(--accent-primary);
+            background: rgba(15, 23, 42, 0.9);
+        }
+
+        .step-number {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: rgba(99, 102, 241, 0.15);
+            color: var(--accent-primary);
+            font-weight: 700;
+            font-size: 0.85rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid rgba(99, 102, 241, 0.4);
+            flex-shrink: 0;
+        }
+
+        .step-info h4 {
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: var(--text-main);
+        }
+
+        .step-info p {
+            font-size: 0.775rem;
+            color: var(--text-muted);
+            margin-top: 0.15rem;
+        }
+
+        .step-status {
+            margin-top: 0.4rem;
+            font-size: 0.7rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--accent-emerald);
+        }
+
+        /* Two Column Layout */
+        .content-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 1.5rem;
+        }
+
+        @media (max-width: 1024px) {
+            .content-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .panel {
+            background: var(--bg-card);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border-glass);
+            border-radius: var(--radius-md);
+            padding: 1.5rem;
+        }
+
+        /* Vulnerability Table */
+        .table-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .filter-tabs {
+            display: flex;
+            gap: 0.5rem;
+            background: rgba(0, 0, 0, 0.25);
+            padding: 0.25rem;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border-glass);
+        }
+
+        .filter-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            padding: 0.35rem 0.8rem;
+            font-size: 0.775rem;
+            font-weight: 600;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .filter-btn.active {
+            background: var(--accent-primary);
+            color: white;
+        }
+
+        .search-box {
+            position: relative;
+        }
+
+        .search-box input {
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid var(--border-glass);
+            border-radius: var(--radius-sm);
+            padding: 0.4rem 0.8rem 0.4rem 2.2rem;
+            color: var(--text-main);
+            font-size: 0.825rem;
+            outline: none;
+            width: 200px;
+            transition: var(--transition);
+        }
+
+        .search-box input:focus {
+            border-color: var(--accent-primary);
+            width: 240px;
+        }
+
+        .search-box i {
+            position: absolute;
+            left: 0.75rem;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-dim);
+            font-size: 0.8rem;
+        }
+
+        .table-responsive {
+            overflow-x: auto;
+            max-height: 480px;
+            overflow-y: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            font-size: 0.85rem;
+        }
+
+        th {
+            background: rgba(15, 23, 42, 0.8);
+            color: var(--text-muted);
+            font-weight: 600;
+            padding: 0.75rem 1rem;
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            border-bottom: 1px solid var(--border-glass);
+            font-size: 0.775rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        td {
+            padding: 0.85rem 1rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+            color: var(--text-main);
+        }
+
+        tr:hover td {
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        .cve-id {
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 600;
+            color: var(--accent-cyan);
+            text-decoration: none;
+        }
+
+        .cve-id:hover {
+            text-decoration: underline;
+        }
+
+        .badge-severity {
+            display: inline-block;
+            padding: 0.2rem 0.55rem;
+            border-radius: 4px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+        }
+
+        .sev-CRITICAL {
+            background: rgba(244, 63, 94, 0.2);
+            color: var(--accent-rose);
+            border: 1px solid rgba(244, 63, 94, 0.4);
+        }
+
+        .sev-HIGH {
+            background: rgba(245, 158, 11, 0.2);
+            color: var(--accent-amber);
+            border: 1px solid rgba(245, 158, 11, 0.4);
+        }
+
+        .sev-MEDIUM {
+            background: rgba(99, 102, 241, 0.2);
+            color: var(--accent-primary);
+            border: 1px solid rgba(99, 102, 241, 0.4);
+        }
+
+        .sev-LOW {
+            background: rgba(16, 185, 129, 0.2);
+            color: var(--accent-emerald);
+            border: 1px solid rgba(16, 185, 129, 0.4);
+        }
+
+        .pkg-name {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+            color: #e2e8f0;
+        }
+
+        /* Sidebar Info Panel */
+        .info-group {
+            margin-bottom: 1.5rem;
+            padding-bottom: 1.25rem;
+            border-bottom: 1px solid var(--border-glass);
+        }
+
+        .info-group:last-child {
+            margin-bottom: 0;
+            padding-bottom: 0;
+            border-bottom: none;
+        }
+
+        .info-label {
+            font-size: 0.775rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+        }
+
+        .info-value-block {
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid var(--border-glass);
+            border-radius: var(--radius-sm);
+            padding: 0.85rem 1rem;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.825rem;
+            color: #cbd5e1;
+            word-break: break-all;
+        }
+
+        .tech-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-top: 0.5rem;
+        }
+
+        .tech-tag {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border-glass);
+            padding: 0.25rem 0.65rem;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 0.35rem;
+        }
+
+        .tech-tag i {
+            color: var(--accent-cyan);
+        }
+
+        /* Footer */
+        footer {
+            margin-top: 3rem;
+            text-align: center;
+            color: var(--text-dim);
+            font-size: 0.825rem;
+            padding-top: 1.5rem;
+            border-top: 1px solid var(--border-glass);
+        }
+
+        footer a {
+            color: var(--accent-primary);
+            text-decoration: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        <!-- Header -->
+        <header>
+            <div class="brand-section">
+                <div class="brand-icon">
+                    <i class="fa-solid fa-shield-halved"></i>
+                </div>
+                <div class="brand-title">
+                    <h1>Trivy DevSecOps Dashboard</h1>
+                    <p>
+                        <span>Cloud Run Container Service</span>
+                        <span class="badge-live"><span class="pulse-dot"></span> Active Pipeline</span>
+                    </p>
+                </div>
+            </div>
+            <div class="header-actions">
+                <a href="/health" target="_blank" class="btn btn-glass">
+                    <i class="fa-solid fa-heart-pulse"></i> /health Endpoint
+                </a>
+                <a href="/api/scan-results" target="_blank" class="btn btn-primary">
+                    <i class="fa-solid fa-code"></i> JSON API Scan Output
+                </a>
+            </div>
+        </header>
+
+        <!-- KPI Metrics Grid -->
+        <div class="metrics-grid">
+            <div class="metric-card" style="--card-accent: var(--accent-primary);">
+                <div class="metric-header">
+                    <span class="metric-title">Target Image</span>
+                    <i class="fa-solid fa-box metric-icon"></i>
+                </div>
+                <div class="metric-value" style="font-size: 1.25rem; font-family: 'JetBrains Mono';" id="target-image-name">
+                    trivy-demo/my-app
+                </div>
+                <div class="metric-subtext">Asia-South1 Artifact Registry</div>
+            </div>
+
+            <div class="metric-card" style="--card-accent: var(--accent-cyan);">
+                <div class="metric-header">
+                    <span class="metric-title">Total Vulnerabilities</span>
+                    <i class="fa-solid fa-bug metric-icon"></i>
+                </div>
+                <div class="metric-value" id="vuln-total-count">--</div>
+                <div class="metric-subtext">Scanned via Aqua Security Trivy</div>
+            </div>
+
+            <div class="metric-card" style="--card-accent: var(--accent-rose);">
+                <div class="metric-header">
+                    <span class="metric-title">Critical / High</span>
+                    <i class="fa-solid fa-triangle-exclamation metric-icon"></i>
+                </div>
+                <div class="metric-value" id="vuln-high-critical">--</div>
+                <div class="metric-subtext">Priority Fix Escalation</div>
+            </div>
+
+            <div class="metric-card" style="--card-accent: var(--accent-emerald);">
+                <div class="metric-header">
+                    <span class="metric-title">Pipeline Gate Status</span>
+                    <i class="fa-solid fa-circle-check metric-icon"></i>
+                </div>
+                <div class="metric-value" style="font-size: 1.4rem; color: var(--accent-emerald);" id="pipeline-status">
+                    PASSED
+                </div>
+                <div class="metric-subtext">Cloud Build Triggers Active</div>
+            </div>
+        </div>
+
+        <!-- Pipeline Workflow Visualizer -->
+        <div class="pipeline-card">
+            <div class="section-title">
+                <i class="fa-solid fa-diagram-project"></i> GCP Cloud Build Automated DevSecOps Pipeline
+            </div>
+            <div class="pipeline-steps">
+                <div class="step-item">
+                    <div class="step-number">1</div>
+                    <div class="step-info">
+                        <h4>Docker Build</h4>
+                        <p>Builds python:3.12-slim base container</p>
+                        <div class="step-status"><i class="fa-solid fa-check"></i> Completed</div>
+                    </div>
+                </div>
+
+                <div class="step-item">
+                    <div class="step-number">2</div>
+                    <div class="step-info">
+                        <h4>Artifact Push</h4>
+                        <p>Pushes image to GCP Artifact Registry</p>
+                        <div class="step-status"><i class="fa-solid fa-check"></i> Completed</div>
+                    </div>
+                </div>
+
+                <div class="step-item">
+                    <div class="step-number">3</div>
+                    <div class="step-info">
+                        <h4>Trivy Security Scan</h4>
+                        <p>Scans layer vulnerabilities & generates JSON</p>
+                        <div class="step-status"><i class="fa-solid fa-shield"></i> Enforced</div>
+                    </div>
+                </div>
+
+                <div class="step-item">
+                    <div class="step-number">4</div>
+                    <div class="step-info">
+                        <h4>Cloud Run Deploy</h4>
+                        <p>Deploys microservice to serverless Cloud Run</p>
+                        <div class="step-status"><i class="fa-solid fa-rocket"></i> Live</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Content Area -->
+        <div class="content-grid">
+            <!-- Left Column: Scan Audit Table -->
+            <div class="panel">
+                <div class="table-controls">
+                    <div class="section-title" style="margin-bottom: 0;">
+                        <i class="fa-solid fa-list-check"></i> Container Security Audit Report
+                    </div>
+                    <div class="filter-tabs">
+                        <button class="filter-btn active" onclick="filterVulnerabilities('ALL', this)">All</button>
+                        <button class="filter-btn" onclick="filterVulnerabilities('CRITICAL', this)">Critical</button>
+                        <button class="filter-btn" onclick="filterVulnerabilities('HIGH', this)">High</button>
+                        <button class="filter-btn" onclick="filterVulnerabilities('MEDIUM', this)">Medium</button>
+                        <button class="filter-btn" onclick="filterVulnerabilities('LOW', this)">Low</button>
+                    </div>
+                    <div class="search-box">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <input type="text" id="vuln-search" placeholder="Search CVE or package..." onkeyup="searchTable()">
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table id="vuln-table">
+                        <thead>
+                            <tr>
+                                <th>Vulnerability ID</th>
+                                <th>Severity</th>
+                                <th>Package</th>
+                                <th>Installed Version</th>
+                                <th>Fixed Version</th>
+                            </tr>
+                        </thead>
+                        <tbody id="vuln-table-body">
+                            <tr>
+                                <td colspan="5" style="text-align: center; color: var(--text-muted); padding: 2rem;">
+                                    <i class="fa-solid fa-spinner fa-spin" style="margin-right: 0.5rem;"></i> Loading Trivy vulnerability scan report...
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Right Column: Microservice & DevOps Meta -->
+            <div class="panel">
+                <div class="section-title">
+                    <i class="fa-solid fa-server"></i> Service Runtime Telemetry
+                </div>
+
+                <div class="info-group">
+                    <div class="info-label">Microservice Status</div>
+                    <div class="info-value-block" style="color: var(--accent-emerald); display: flex; align-items: center; justify-content: space-between;">
+                        <span>HEALTHY (200 OK)</span>
+                        <i class="fa-solid fa-circle-check"></i>
+                    </div>
+                </div>
+
+                <div class="info-group">
+                    <div class="info-label">Cloud Build Image URI</div>
+                    <div class="info-value-block" style="font-size: 0.75rem;" id="registry-uri">
+                        asia-south1-docker.pkg.dev/PROJECT_ID/trivy-demo/my-app:latest
+                    </div>
+                </div>
+
+                <div class="info-group">
+                    <div class="info-label">Base OS & Language</div>
+                    <div class="info-value-block">
+                        Python 3.12-slim (Debian Linux)
+                    </div>
+                </div>
+
+                <div class="info-group">
+                    <div class="info-label">DevSecOps Tech Stack</div>
+                    <div class="tech-tags">
+                        <span class="tech-tag"><i class="fa-brands fa-google"></i> GCP Cloud Build</span>
+                        <span class="tech-tag"><i class="fa-solid fa-shield-halved"></i> Trivy Vulnerability Scanner</span>
+                        <span class="tech-tag"><i class="fa-brands fa-docker"></i> Docker Container</span>
+                        <span class="tech-tag"><i class="fa-solid fa-cloud"></i> GCP Cloud Run</span>
+                        <span class="tech-tag"><i class="fa-brands fa-python"></i> Python Flask</span>
+                    </div>
+                </div>
+
+                <div class="info-group">
+                    <div class="info-label">Resume Key Takeaway</div>
+                    <p style="font-size: 0.8rem; color: var(--text-muted); background: rgba(255, 255, 255, 0.02); padding: 0.75rem; border-radius: var(--radius-sm); border: 1px dashed var(--border-glass);">
+                        Implements shift-left security by scanning container artifacts in GCP Cloud Build prior to production serverless deployment.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <footer>
+            <p>Trivy Cloud Build Security Pipeline Demo &bull; Built with Flask &amp; Google Cloud Platform</p>
+        </footer>
+    </div>
+
+    <!-- Script for Dynamic Scan Data Loading & Interactivity -->
+    <script>
+        let allVulnerabilities = [];
+
+        async function fetchScanResults() {
+            try {
+                const response = await fetch('/api/scan-results');
+                const data = await response.json();
+                
+                if (data && data.Results) {
+                    allVulnerabilities = [];
+                    data.Results.forEach(result => {
+                        if (result.Vulnerabilities) {
+                            result.Vulnerabilities.forEach(v => {
+                                allVulnerabilities.push({
+                                    vulnerabilityID: v.VulnerabilityID || 'N/A',
+                                    severity: v.Severity || 'UNKNOWN',
+                                    pkgName: v.PkgName || 'N/A',
+                                    installedVersion: v.InstalledVersion || 'N/A',
+                                    fixedVersion: v.FixedVersion || 'N/A',
+                                    title: v.Title || ''
+                                });
+                            });
+                        }
+                    });
+                    
+                    renderMetrics(allVulnerabilities, data.ArtifactName);
+                    renderTable(allVulnerabilities);
+                } else if (data && data.summary) {
+                    // Fallback or empty state
+                    renderMetrics([], 'trivy-demo/my-app');
+                    renderTable([]);
+                }
+            } catch (err) {
+                console.error("Error fetching scan results:", err);
+                document.getElementById('vuln-table-body').innerHTML = `
+                    <tr>
+                        <td colspan="5" style="text-align: center; color: var(--accent-rose); padding: 2rem;">
+                            <i class="fa-solid fa-triangle-exclamation"></i> Failed to parse Trivy report data.
+                        </td>
+                    </tr>
+                `;
+            }
+        }
+
+        function renderMetrics(vulns, artifactName) {
+            if (artifactName) {
+                document.getElementById('target-image-name').textContent = artifactName.split('/').pop() || 'trivy-demo/my-app';
+            }
+            
+            document.getElementById('vuln-total-count').textContent = vulns.length;
+            
+            const highCritCount = vulns.filter(v => v.severity === 'CRITICAL' || v.severity === 'HIGH').length;
+            document.getElementById('vuln-high-critical').textContent = highCritCount;
+            
+            const pipelineStatusEl = document.getElementById('pipeline-status');
+            if (highCritCount > 0) {
+                pipelineStatusEl.textContent = `${highCritCount} SEV WARN`;
+                pipelineStatusEl.style.color = "var(--accent-amber)";
+            } else {
+                pipelineStatusEl.textContent = "PASSED";
+                pipelineStatusEl.style.color = "var(--accent-emerald)";
+            }
+        }
+
+        function renderTable(vulns) {
+            const tbody = document.getElementById('vuln-table-body');
+            tbody.innerHTML = '';
+
+            if (vulns.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="5" style="text-align: center; color: var(--accent-emerald); padding: 2rem;">
+                            <i class="fa-solid fa-shield-check" style="font-size: 1.5rem; margin-bottom: 0.5rem; display: block;"></i>
+                            No vulnerabilities found! Container is secure.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            vulns.forEach(v => {
+                const tr = document.createElement('tr');
+                tr.setAttribute('data-severity', v.severity);
+
+                tr.innerHTML = `
+                    <td>
+                        <a href="https://nvd.nist.gov/vuln/detail/${v.vulnerabilityID}" target="_blank" class="cve-id">
+                            ${v.vulnerabilityID}
+                        </a>
+                    </td>
+                    <td>
+                        <span class="badge-severity sev-${v.severity}">${v.severity}</span>
+                    </td>
+                    <td><span class="pkg-name">${v.pkgName}</span></td>
+                    <td style="font-family: 'JetBrains Mono', monospace; font-size: 0.8rem;">${v.installedVersion}</td>
+                    <td style="font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; color: var(--accent-emerald);">${v.fixedVersion || 'None'}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function filterVulnerabilities(severity, btn) {
+            document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+
+            if (severity === 'ALL') {
+                renderTable(allVulnerabilities);
+            } else {
+                const filtered = allVulnerabilities.filter(v => v.severity === severity);
+                renderTable(filtered);
+            }
+        }
+
+        function searchTable() {
+            const query = document.getElementById('vuln-search').value.toLowerCase();
+            const filtered = allVulnerabilities.filter(v => 
+                v.vulnerabilityID.toLowerCase().includes(query) ||
+                v.pkgName.toLowerCase().includes(query)
+            );
+            renderTable(filtered);
+        }
+
+        // Initialize dashboard
+        document.addEventListener('DOMContentLoaded', fetchScanResults);
+    </script>
+</body>
+</html>

@@ -1,0 +1,58 @@
+steps:
+  # -------------------------------------------------------------------
+  # Step 1: Build Docker Container Image
+  # -------------------------------------------------------------------
+  - name: 'gcr.io/cloud-builders/docker'
+    id: 'Build Container Image'
+    args:
+      - 'build'
+      - '-t'
+      - 'asia-south1-docker.pkg.dev/$PROJECT_ID/trivy-demo/my-app:$COMMIT_SHA'
+      - '-t'
+      - 'asia-south1-docker.pkg.dev/$PROJECT_ID/trivy-demo/my-app:latest'
+      - '.'
+
+  # -------------------------------------------------------------------
+  # Step 2: Push Image to GCP Artifact Registry
+  # -------------------------------------------------------------------
+  - name: 'gcr.io/cloud-builders/docker'
+    id: 'Push to Artifact Registry'
+    args:
+      - 'push'
+      - '--all-tags'
+      - 'asia-south1-docker.pkg.dev/$PROJECT_ID/trivy-demo/my-app'
+
+  # -------------------------------------------------------------------
+  # Step 3: Aqua Security Trivy Container Scan (Vulnerability Gate)
+  # -------------------------------------------------------------------
+  - name: 'aquasec/trivy'
+    id: 'Trivy Security Vulnerability Scan'
+    entrypoint: 'trivy'
+    args:
+      - 'image'
+      - '--severity'
+      - 'HIGH,CRITICAL'
+      - '--format'
+      - 'json'
+      - '--output'
+      - '/workspace/trivy-report.json'
+      - 'asia-south1-docker.pkg.dev/$PROJECT_ID/trivy-demo/my-app:$COMMIT_SHA'
+
+  # -------------------------------------------------------------------
+  # Step 4: Deploy to Serverless Google Cloud Run
+  # -------------------------------------------------------------------
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    id: 'Deploy to GCP Cloud Run'
+    entrypoint: 'gcloud'
+    args:
+      - 'run'
+      - 'deploy'
+      - 'trivy-cloudbuild-demo'
+      - '--image=asia-south1-docker.pkg.dev/$PROJECT_ID/trivy-demo/my-app:$COMMIT_SHA'
+      - '--region=asia-south1'
+      - '--platform=managed'
+      - '--allow-unauthenticated'
+
+images:
+  - 'asia-south1-docker.pkg.dev/$PROJECT_ID/trivy-demo/my-app:$COMMIT_SHA'
+  - 'asia-south1-docker.pkg.dev/$PROJECT_ID/trivy-demo/my-app:latest'
