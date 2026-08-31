@@ -661,12 +661,12 @@
             <div class="section-title">
                 <i class="fa-solid fa-diagram-project"></i> GCP Cloud Build Automated DevSecOps Pipeline
             </div>
-            <div class="pipeline-steps">
+            <div class="pipeline-steps" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));">
                 <div class="step-item">
                     <div class="step-number">1</div>
                     <div class="step-info">
                         <h4>Docker Build</h4>
-                        <p>Builds python:3.12-slim base container</p>
+                        <p>Builds python:3.12-slim container</p>
                         <div class="step-status"><i class="fa-solid fa-check"></i> Completed</div>
                     </div>
                 </div>
@@ -675,7 +675,7 @@
                     <div class="step-number">2</div>
                     <div class="step-info">
                         <h4>Artifact Push</h4>
-                        <p>Pushes image to GCP Artifact Registry</p>
+                        <p>Pushes image to Artifact Registry</p>
                         <div class="step-status"><i class="fa-solid fa-check"></i> Completed</div>
                     </div>
                 </div>
@@ -684,7 +684,7 @@
                     <div class="step-number">3</div>
                     <div class="step-info">
                         <h4>Trivy Security Scan</h4>
-                        <p>Scans layer vulnerabilities & generates JSON</p>
+                        <p>Scans vulnerabilities & outputs JSON</p>
                         <div class="step-status"><i class="fa-solid fa-shield"></i> Enforced</div>
                     </div>
                 </div>
@@ -692,8 +692,17 @@
                 <div class="step-item">
                     <div class="step-number">4</div>
                     <div class="step-info">
+                        <h4>Storage Bucket Archive</h4>
+                        <p>Stores scan JSON in GCS Bucket</p>
+                        <div class="step-status"><i class="fa-solid fa-database"></i> Saved</div>
+                    </div>
+                </div>
+
+                <div class="step-item">
+                    <div class="step-number">5</div>
+                    <div class="step-info">
                         <h4>Cloud Run Deploy</h4>
-                        <p>Deploys microservice to serverless Cloud Run</p>
+                        <p>Deploys service to serverless Cloud Run</p>
                         <div class="step-status"><i class="fa-solid fa-rocket"></i> Live</div>
                     </div>
                 </div>
@@ -775,7 +784,8 @@
                     <div class="info-label">DevSecOps Tech Stack</div>
                     <div class="tech-tags">
                         <span class="tech-tag"><i class="fa-brands fa-google"></i> GCP Cloud Build</span>
-                        <span class="tech-tag"><i class="fa-solid fa-shield-halved"></i> Trivy Vulnerability Scanner</span>
+                        <span class="tech-tag"><i class="fa-solid fa-shield-halved"></i> Trivy Security Scanner</span>
+                        <span class="tech-tag"><i class="fa-solid fa-database"></i> GCP Storage Bucket</span>
                         <span class="tech-tag"><i class="fa-brands fa-docker"></i> Docker Container</span>
                         <span class="tech-tag"><i class="fa-solid fa-cloud"></i> GCP Cloud Run</span>
                         <span class="tech-tag"><i class="fa-brands fa-python"></i> Python Flask</span>

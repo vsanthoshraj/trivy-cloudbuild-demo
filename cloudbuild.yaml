@@ -39,7 +39,18 @@ steps:
       - 'asia-south1-docker.pkg.dev/$PROJECT_ID/trivy-demo/my-app:$COMMIT_SHA'
 
   # -------------------------------------------------------------------
-  # Step 4: Deploy to Serverless Google Cloud Run
+  # Step 4: Archive Trivy Scan Report to Cloud Storage Bucket
+  # -------------------------------------------------------------------
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    id: 'Archive Audit Report to GCS Bucket'
+    entrypoint: 'gsutil'
+    args:
+      - 'cp'
+      - '/workspace/trivy-report.json'
+      - 'gs://$PROJECT_ID-trivy-reports/reports/trivy-report-$COMMIT_SHA.json'
+
+  # -------------------------------------------------------------------
+  # Step 5: Deploy to Serverless Google Cloud Run
   # -------------------------------------------------------------------
   - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
     id: 'Deploy to GCP Cloud Run'
@@ -47,11 +58,18 @@ steps:
     args:
       - 'run'
       - 'deploy'
-      - 'trivy-cloudbuild-demo'
+      - 'trivy-cloudbuild'
       - '--image=asia-south1-docker.pkg.dev/$PROJECT_ID/trivy-demo/my-app:$COMMIT_SHA'
       - '--region=asia-south1'
       - '--platform=managed'
       - '--allow-unauthenticated'
+
+# Artifacts archived to Cloud Storage Bucket automatically
+artifacts:
+  objects:
+    location: 'gs://$PROJECT_ID-trivy-reports/build-artifacts/'
+    paths:
+      - '/workspace/trivy-report.json'
 
 images:
   - 'asia-south1-docker.pkg.dev/$PROJECT_ID/trivy-demo/my-app:$COMMIT_SHA'
