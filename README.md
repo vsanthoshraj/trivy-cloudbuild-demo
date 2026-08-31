@@ -1,84 +1,91 @@
-# 🛡️ trivy-cloudbuild with Storage Bucket
+# 🛡️ trivy-cloudbuild
+
+> **Automated DevSecOps Pipeline with GCP Cloud Build, Trivy Security Scanning, GCP Cloud Storage Audit Archiving, and Serverless Cloud Run**
 
 [![GCP Cloud Build](https://img.shields.io/badge/GCP%20Cloud%20Build-Passed-107C41?style=for-the-badge&logo=googlecloud)](https://cloud.google.com/build)
-[![Trivy Scanner](https://img.shields.io/badge/Trivy-Vulnerability%20Gate-0052CC?style=for-the-badge&logo=aquasec)](https://trivy.dev/)
-[![Cloud Storage](https://img.shields.io/badge/GCP%20Cloud%20Storage-Artifact%20Bucket-4285F4?style=for-the-badge&logo=googlecloudstorage)](https://cloud.google.com/storage)
+[![Trivy Security](https://img.shields.io/badge/Trivy-Container%20Secured-0052CC?style=for-the-badge&logo=aquasec)](https://trivy.dev/)
+[![Cloud Storage](https://img.shields.io/badge/GCP%20Storage%20Bucket-Archived-FF6F00?style=for-the-badge&logo=googlecloud)](https://cloud.google.com/storage)
 [![Cloud Run](https://img.shields.io/badge/GCP%20Cloud%20Run-Serverless-4285F4?style=for-the-badge&logo=googlecloud)](https://cloud.google.com/run)
-[![Docker](https://img.shields.io/badge/Docker-Containerized-2496ED?style=for-the-badge&logo=docker)](https://www.docker.com/)
-
-An automated **DevSecOps CI/CD Pipeline** built on Google Cloud Platform (GCP). It integrates container security scanning via **Aqua Security Trivy**, stores security audit reports in a **Google Cloud Storage (GCS) Bucket**, and deploys a serverless Python microservice to **GCP Cloud Run**.
+[![Python](https://img.shields.io/badge/Python-3.12--slim-3776AB?style=for-the-badge&logo=python)](https://www.python.org/)
 
 ---
 
-## 📌 Executive Summary
+## 📌 Project Overview & Resume Value
 
-> **Resume Highlight:**  
-> *"Architected an automated DevSecOps CI/CD pipeline using GCP Cloud Build and Trivy, enforcing zero-trust container security scans, archiving JSON audit reports to Google Cloud Storage Buckets, and deploying serverless microservices to Google Cloud Run."*
+`trivy-cloudbuild` is an enterprise-grade **DevSecOps Shift-Left Security Pipeline** built on **Google Cloud Platform (GCP)**. It automates container vulnerability scanning during CI/CD, archives audit reports into a **GCP Cloud Storage Bucket**, and deploys verified microservices to **Google Cloud Run**.
+
+> 💡 **Resume Highlight:**  
+> *"Engineered an automated DevSecOps CI/CD pipeline in GCP Cloud Build using Aqua Security Trivy, enforcing vulnerability gating and archiving container security audit reports in Google Cloud Storage prior to serverless Cloud Run deployment."*
 
 ---
 
-## 🏗️ Architecture & DevSecOps Workflow
+## 🏗️ DevSecOps Pipeline Architecture
 
 ```
-┌─────────────┐     ┌─────────────────┐     ┌──────────────────────┐
-│ Git Commit  ├────►│ GCP Cloud Build ├────►│ GCP Artifact Registry│
-└─────────────┘     └────────┬────────┘     └──────────┬───────────┘
-                             │                         │
-                             ▼                         │
-                   ┌───────────────────┐               │
-                   │ Aqua Trivy Scanner│◄──────────────┘
-                   └─────────┬─────────┘
-                             │
-            ┌────────────────┴────────────────┐
-            │                                 │
-            ▼                                 ▼
-┌──────────────────────┐           ┌────────────────────┐
-│  GCP Storage Bucket  │           │   GCP Cloud Run    │
-│ Archive trivy-report │           │ Serverless Service │
-└──────────────────────┘           └────────────────────┘
+                               ┌──────────────────────────┐
+                               │  Developer Git Commit    │
+                               └────────────┬─────────────┘
+                                            │
+                                            ▼
+                               ┌──────────────────────────┐
+                               │     GCP Cloud Build      │
+                               └──────┬─────────────┬─────┘
+                                      │             │
+              ┌───────────────────────┘             └──────────────────────┐
+              ▼                                                            ▼
+  ┌───────────────────────┐                                    ┌───────────────────────┐
+  │ Docker Container      │                                    │ Aqua Security Trivy   │
+  │ Image Build           │                                    │ Vulnerability Scan    │
+  └───────────┬───────────┘                                    └───────────┬───────────┘
+              │                                                            │
+              ▼                                                            ▼
+  ┌───────────────────────┐                                    ┌───────────────────────┐
+  │ GCP Artifact          │                                    │ Archive Scan Report   │
+  │ Registry              │                                    │ to GCS Storage Bucket │
+  └───────────────────────┘                                    └───────────┬───────────┘
+                                                                           │
+                                                                           ▼
+                                                               ┌───────────────────────┐
+                                                               │ Deploy to Serverless  │
+                                                               │ GCP Cloud Run         │
+                                                               └───────────────────────┘
 ```
+
+### 🧬 Sequence Flow Diagram
 
 ```mermaid
 sequenceDiagram
     autonumber
-    actor Dev as Cloud/DevOps Engineer
+    actor Dev as Cloud / DevSecOps Engineer
     participant CB as GCP Cloud Build
     participant AR as GCP Artifact Registry
     participant Trivy as Trivy Security Scanner
     participant GCS as GCP Cloud Storage Bucket
     participant CR as GCP Cloud Run
 
-    Dev->>CB: Push Code / Trigger Build
-    CB->>CB: Step 1: Build Docker Container Image
-    CB->>AR: Step 2: Push Image ($COMMIT_SHA & latest)
-    CB->>Trivy: Step 3: Run Vulnerability Audit
+    Dev->>CB: Trigger Build (git push)
+    CB->>CB: 1. Build Docker Image (python:3.12-slim)
+    CB->>AR: 2. Push Image to Artifact Registry
+    CB->>Trivy: 3. Run Trivy Vulnerability Audit
     Trivy-->>CB: Output /workspace/trivy-report.json
-    CB->>GCS: Step 4: Archive trivy-report.json to Storage Bucket
-    CB->>CR: Step 5: Deploy Service to Cloud Run
-    CR-->>Dev: Microservice Live (200 OK)
+    CB->>GCS: 4. Upload Report to gs://$PROJECT_ID-trivy-reports
+    alt Vulnerability Policy Violated (HIGH / CRITICAL)
+        CB-->>Dev: ❌ Build Failed & Blocked
+    else Policy Compliance Passed
+        CB->>CR: 5. Deploy Container to Cloud Run
+        CR-->>Dev: 🚀 Microservice Live (200 OK)
+    end
 ```
 
 ---
 
-## ⭐ Key Technical Features
+## ⭐ Core Features
 
-- 🔒 **Shift-Left Container Security**: Automated Trivy vulnerability auditing for OS packages and application dependencies before production deployment.
-- 📦 **GCP Cloud Storage (GCS) Archiving**: Automatically stores structured `trivy-report.json` artifacts in GCS buckets for security compliance and audit retention.
-- 🚀 **Serverless Cloud Run Compute**: Production-grade Flask microservice powered by multi-threaded Gunicorn WSGI.
-- 📊 **DevSecOps Dashboard UI**: Glassmorphism web application displaying real-time scan metrics, severity breakdowns, and CVE references.
-
----
-
-## 🛠️ Tech Stack
-
-| Technology | Purpose |
-| :--- | :--- |
-| **GCP Cloud Build** | CI/CD automation & pipeline orchestration |
-| **Aqua Security Trivy** | Container vulnerability & CVE scanner |
-| **GCP Cloud Storage** | Persistent security scan report & build artifact bucket |
-| **GCP Artifact Registry** | Secure OCI container image repository (`asia-south1`) |
-| **GCP Cloud Run** | Serverless microservice execution platform |
-| **Python / Flask** | Application REST API & Security Dashboard UI |
+- 🛡️ **Shift-Left Container Security**: Scans OS packages and application dependencies for CVEs inside GCP Cloud Build.
+- 📦 **GCP Cloud Storage Bucket Archiving**: Automatically stores timestamped JSON scan report artifacts in `gs://$PROJECT_ID-trivy-reports` for audit compliance.
+- 🚀 **Serverless Cloud Run Deployment**: Production Python microservice containerized with Gunicorn multi-threaded WSGI.
+- 📊 **Interactive Telemetry Dashboard UI**: Modern glassmorphism web application displaying vulnerability breakdowns, NVD CVE links, and `/health` probe endpoints.
+- 🏷️ **Artifact Registry Multi-Tagging**: Tags container images with `$COMMIT_SHA` and `latest` in `asia-south1`.
 
 ---
 
@@ -86,52 +93,82 @@ sequenceDiagram
 
 ```
 trivy-cloudbuild/
-├── app.py                  # Flask application (Dashboard, /health, /api/scan-results)
-├── Dockerfile              # Production Gunicorn container definition
-├── cloudbuild.yaml         # CI/CD pipeline with Trivy & GCS bucket steps
-├── requirements.txt        # Python dependencies (Flask, Gunicorn)
-├── trivy-report.json       # Security scan audit report artifact
+├── app.py                  # Flask web application with health & scan API endpoints
+├── Dockerfile              # Production container definition (Python 3.12-slim + Gunicorn)
+├── cloudbuild.yaml         # GCP Cloud Build pipeline (Build ➔ Scan ➔ GCS Archive ➔ Deploy)
+├── requirements.txt        # Python production dependencies (Flask, Gunicorn)
+├── trivy-report.json       # Sample Trivy vulnerability report artifact
 ├── templates/
 │   └── index.html          # DevSecOps telemetry dashboard web UI
-└── README.md               # Documentation & setup guide
+├── .gitignore              # Ignored files manifest
+└── README.md               # Project documentation
 ```
 
 ---
 
 ## 🚀 Setup & Deployment Guide
 
-### 1. Local Setup
+### 1. Local Execution & Testing
 
 ```bash
-# Clone repository
-git clone https://github.com/vsanthoshraj/trivy-cloudbuild-demo.git
-cd trivy-cloudbuild-demo
+# Clone the repository
+git clone https://github.com/vsanthoshraj/trivy-cloudbuild.git
+cd trivy-cloudbuild
 
-# Install dependencies & run locally
+# Install dependencies
 pip install -r requirements.txt
+
+# Run application locally
 python app.py
 ```
-Open `http://localhost:8080` to access the live dashboard.
+Open `http://localhost:8080` in your browser.
 
 ---
 
-### 2. GCP Infrastructure Setup
+### 2. Manual Trivy Scan Execution
 
 ```bash
-# 1. Enable required GCP APIs
-gcloud services enable cloudbuild.googleapis.com artifactregistry.googleapis.com storage.googleapis.com run.googleapis.com
+# Build local Docker image
+docker build -t trivy-cloudbuild:latest .
 
-# 2. Create Artifact Registry repository
+# Run Trivy vulnerability scan
+trivy image --severity HIGH,CRITICAL --format json --output trivy-report.json trivy-cloudbuild:latest
+```
+
+---
+
+### 3. Deploying on Google Cloud Platform (GCP)
+
+#### Step 3.1: Enable Required GCP APIs
+```bash
+gcloud services enable \
+    cloudbuild.googleapis.com \
+    artifactregistry.googleapis.com \
+    storage.googleapis.com \
+    run.googleapis.com
+```
+
+#### Step 3.2: Create GCP Cloud Storage Bucket & Artifact Registry
+```bash
+# Create Cloud Storage Bucket for Trivy security reports
+gcloud storage buckets create gs://$(gcloud config get-value project)-trivy-reports \
+    --location=asia-south1
+
+# Create Artifact Registry for Docker images
 gcloud artifacts repositories create trivy-demo \
     --repository-format=docker \
     --location=asia-south1 \
-    --description="Docker repository for Trivy demo"
+    --description="Docker repository for trivy-cloudbuild"
+```
 
-# 3. Create GCP Cloud Storage Bucket for Trivy reports
-gsutil mb -l asia-south1 gs://$(gcloud config get-value project)-trivy-reports
-
-# 4. Configure IAM permissions for Cloud Build
+#### Step 3.3: Configure Cloud Build IAM Permissions
+```bash
 PROJECT_NUMBER=$(gcloud projects describe $(gcloud config get-value project) --format='value(projectNumber)')
+
+# Grant Storage Admin & Cloud Run Admin roles to Cloud Build
+gcloud projects add-iam-policy-binding $(gcloud config get-value project) \
+    --member="serviceAccount:${PROJECT_NUMBER}@cloudbuild.gserviceaccount.com" \
+    --role="roles/storage.admin"
 
 gcloud projects add-iam-policy-binding $(gcloud config get-value project) \
     --member="serviceAccount:${PROJECT_NUMBER}@cloudbuild.gserviceaccount.com" \
@@ -143,10 +180,7 @@ gcloud iam service-accounts add-iam-policy-binding \
     --role="roles/iam.serviceAccountUser"
 ```
 
----
-
-### 3. Run Pipeline via Cloud Build
-
+#### Step 3.4: Execute GCP Cloud Build Pipeline
 ```bash
 gcloud builds submit --config=cloudbuild.yaml .
 ```
@@ -155,13 +189,13 @@ gcloud builds submit --config=cloudbuild.yaml .
 
 ## 🎯 Resume Bullet Points
 
-- 🔹 **DevSecOps Pipeline**: *Built an automated CI/CD pipeline using GCP Cloud Build and Trivy to scan container images for vulnerabilities prior to deployment.*
-- 🔹 **Storage Bucket Artifact Archiving**: *Configured automated archiving of Trivy JSON audit reports to Google Cloud Storage Buckets (`GCS`) for security compliance and tracking.*
-- 🔹 **Serverless Compute**: *Containerized Python microservices using Docker and Gunicorn, automating serverless deployment to Google Cloud Run.*
-- 🔹 **Security Telemetry Dashboard**: *Designed a glassmorphism web UI to visualize real-time CVE metrics, severity breakdown, and service health status.*
+- 🔹 **DevSecOps Pipeline Architecture**: *Built an automated DevSecOps CI/CD pipeline using GCP Cloud Build and Trivy, scanning 100% of container images for CVEs prior to production release.*
+- 🔹 **Cloud Audit Compliance**: *Automated security report artifact archiving to GCP Cloud Storage buckets (`gs://...`), establishing historical compliance tracking for container vulnerabilities.*
+- 🔹 **Serverless Cloud Run Deployment**: *Containerized a Python WSGI microservice with Gunicorn, automating zero-downtime deployments to serverless Google Cloud Run.*
+- 🔹 **Security Telemetry Dashboard**: *Developed a modern web telemetry dashboard rendering real-time Trivy scan audits, health probes, and API endpoints.*
 
 ---
 
-## 📄 License
+## 📜 License
 
-Distributed under the **MIT License**.
+This project is licensed under the **MIT License**.

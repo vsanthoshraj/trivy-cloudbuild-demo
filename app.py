@@ -18,8 +18,9 @@ def health():
     uptime_seconds = int(time.time() - START_TIME)
     return jsonify({
         "status": "healthy",
-        "service": "trivy-cloudbuild-demo",
+        "service": "trivy-cloudbuild",
         "environment": os.getenv("ENVIRONMENT", "production"),
+        "storage_bucket": os.getenv("GCS_BUCKET", "gs://$PROJECT_ID-trivy-reports"),
         "uptime": f"{uptime_seconds}s",
         "container": os.getenv("HOSTNAME", "local-container")
     }), 200
